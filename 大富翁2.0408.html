@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>風險大富翁 - 保險教育遊戲</title>
+    <style>
+        :root {
+            --primary: #2d5a27;
+            --secondary: #003366;
+            --risk: #e63946;
+            --lucky: #4caf50;
+            --safe: #a8dadc;
+        }
+        body { font-family: "Microsoft JhengHei", sans-serif; background: #f4f7f6; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 20px; }
+        h1 { color: var(--secondary); margin-bottom: 10px; }
+        #game-wrapper { display: flex; gap: 30px; max-width: 1100px; flex-wrap: wrap; justify-content: center; }
+        
+        /* 大富翁棋盤網格 */
+        #board { display: grid; grid-template-columns: repeat(4, 130px); grid-template-rows: repeat(4, 130px); gap: 10px; background: #fff; padding: 15px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); position: relative; }
+        
+        .cell { border: 2px solid #dee2e6; border-radius: 8px; padding: 8px; font-size: 14px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font-weight: bold; position: relative; background: #fff; }
+        .start { background: #ffbe0b; border-color: #fb5607; cursor: pointer; transition: 0.3s; }
+        .start:hover { transform: scale(1.05); background: #ffca28; }
+        .risk { background: #ffe3e3; border-color: var(--risk); color: var(--risk); }
+        .lucky { background: #d2f4d3; border-color: var(--lucky); color: #1b4332; }
+        .safe { background: #f1f3f5; border-color: #adb5bd; color: #495057; }
+
+        /* 中間 1:1 圖片區域 */
+        #center-image-area {
+            grid-column: 2 / span 2; /* 橫跨中間兩欄 */
+            grid-row: 2 / span 2;    /* 橫跨中間兩列 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #fffcf0; 
+            border-radius: 15px;
+            overflow: hidden;
+            border: 2px dashed #eee;
+        }
+        #center-image-area img {
+            width: 90%;
+            height: 90%;
+            aspect-ratio: 1 / 1;
+            object-fit: contain;
+        }
+
+        #player { 
+            width: 45px; 
+            height: 45px; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 30px; /* 控制旗子的大小 */
+            position: absolute;
+            z-index: 100; 
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            /* 移除原本的背景色、邊框與圓角 */
+            background: transparent; 
+            border: none;
+            box-shadow: none;
+        }
+
+        /* 如果您想要旗子下面有一個小陰影，可以加上這個 */
+        #player::after {
+            content: '🏴'; /* 這裡可以直接貼上您喜歡的旗子 Emoji */
+            filter: drop-shadow(2px 4px 2px rgba(0,0,0,0.3));
+        }
+        #info-panel { width: 320px; display: flex; flex-direction: column; gap: 15px; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .money-display { font-size: 28px; color: var(--secondary); font-weight: 800; text-align: center; margin: 10px 0; }
+        .ins-list { font-size: 14px; color: #555; min-height: 40px; border-top: 1px solid #eee; padding-top: 10px; }
+        button { background: var(--primary); color: white; border: none; padding: 15px; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        button:hover { opacity: 0.9; transform: translateY(-2px); }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        #overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .shop-modal { background: white; padding: 30px; border-radius: 15px; width: 450px; max-width: 90%; }
+        .shop-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee; }
+        #event-log { height: 150px; overflow-y: auto; background: #2b2d42; color: #edf2f4; padding: 15px; border-radius: 8px; font-size: 13px; line-height: 1.6; }
+        .log-entry { margin-bottom: 8px; border-left: 3px solid var(--primary); padding-left: 8px; }
+    </style>
+</head>
+<body>
+
+    <h1>🎮 風險大富翁：守護我們的財產</h1>
+    
+    <div id="game-wrapper">
+        <div id="board">
+            <div id="cell-0" class="cell start" onclick="resetGame()" title="點擊重新開始">起點 GO!</div>
+            <div id="cell-1" class="cell risk">去日本滑倒<br><small>15萬</small></div>
+            <div id="cell-2" class="cell safe">平安無事<br><small>休息一下</small></div>
+            <div id="cell-3" class="cell risk">上班車禍，腳骨折<br><small>15萬</small></div>
+            
+            <div id="cell-11" class="cell lucky">拾金不昧<br><small>獲得 5萬</small></div>
+
+            <div id="center-image-area">
+                <img src="Gold-Seed_M.png">
+            </div>
+
+            <div id="cell-4" class="cell risk">重感冒住院<br><small>15萬</small></div>
+            <div id="cell-10" class="cell risk">一般感冒<br><small>支付 5萬</small></div>
+            <div id="cell-5" class="cell risk">班機延誤<br><small>10萬</small></div>
+            <div id="cell-9" class="cell lucky">中樂透了!<br><small>獲得 20萬</small></div>
+            <div id="cell-8" class="cell risk">出門被狗咬，打破傷風<br><small>10萬</small></div>
+            <div id="cell-7" class="cell risk">生病開刀<br><small>10萬</small></div>
+            <div id="cell-6" class="cell risk">不幸罹癌<br><small>20萬</small></div>
+            
+            <div id="player"></div>
+        </div>
+
+        <div id="info-panel">
+            <div class="card">
+                <div style="text-align:center; color:#666;">剩餘遊戲幣</div>
+                <div class="money-display">$<span id="money-val">500,000</span></div>
+                <div style="font-weight:bold; margin-bottom:5px;">已購保險：</div>
+                <div id="ins-owned" class="ins-list">尚未購買</div>
+            </div>
+            <button id="roll-btn" onclick="rollDice()" disabled>🎲 投擲骰子</button>
+            <div id="event-log"><div class="log-entry">歡迎！請先完成保單規劃再開始遊戲。</div></div>
+        </div>
+    </div>
+
+    <div id="overlay">
+        <div class="shop-modal">
+            <h2 style="margin-top:0; color:var(--primary);">🏥 保單規劃中心</h2>
+            <div id="shop-list"></div>
+            <div style="margin-top:20px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-weight:bold;">餘額：$<span id="shop-money">500,000</span></span>
+                <button onclick="startGame()">規劃完成，出發！</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let money = 500000, pos = 0, myInsurances = new Set();
+
+        const catalog = [
+            { id: 'health', name: '全民健康保險', price: 100000, desc: '意外、癌症、醫療行為每次減免 5萬' },
+            { id: 'travel&delay', name: '旅行綜合險', price: 50000, desc: '旅遊意外、班機延誤免賠' },
+            { id: 'accident', name: '意外險', price: 100000, desc: '意外事故(車禍)免賠' },
+            { id: 'medical', name: '醫療險', price: 100000, desc: '住院或手術相關費用免賠' },
+            { id: 'cancer', name: '癌症險', price: 50000, desc: '罹癌重症費用免賠' }
+        ];
+
+        const mapCells = [
+            { type: 'start' },
+            { type: 'risk', ins: 'travel&delay', cost: 150000, msg: '日本滑倒，去醫院🚑', category: 'travel' },
+            { type: 'safe', msg: '平安無事 🌳' },
+            { type: 'risk', ins: 'accident', cost: 150000, msg: '上班車禍，腳骨折 🚲', category: 'accident' },
+            { type: 'risk', ins: 'medical', cost: 150000, msg: '重感冒住院 🤒', category: 'medical' },
+            { type: 'risk', ins: 'travel&delay', cost: 100000, msg: '班機延誤 ✈️', category: 'delay' },
+            { type: 'risk', ins: 'cancer', cost: 200000, msg: '不幸罹患癌症 🎗️', category: 'cancer' },
+            { type: 'risk', ins: 'medical', cost: 100000, msg: '生病住院開刀 🏥', category: 'medical' },
+            { type: 'risk', ins: 'accident', cost: 100000, msg: '出門被狗咬，打破傷風 🤢', category: 'accident' },
+            { type: 'lucky', cost: -200000, msg: '參加抽獎，中 20萬！ 🎉' },
+            { type: 'risk', ins: 'health', cost: 50000, msg: '感冒看醫生 🤧', category: 'medical' },
+            { type: 'lucky', cost: -100000, msg: '拾金不昧，獲得 10萬 💰' }
+        ];
+
+        const shopList = document.getElementById('shop-list');
+        catalog.forEach(item => {
+            shopList.innerHTML += `
+                <div class="shop-item">
+                    <div><strong>${item.name}</strong><br><small style="color:#666">${item.desc}</small></div>
+                    <div>$${item.price/10000}萬 <input type="checkbox" onclick="buy(this,'${item.id}',${item.price})"></div>
+                </div>`;
+        });
+
+        function buy(el, id, p) {
+            if (el.checked) {
+                if(money >= p) { money -= p; myInsurances.add(id); }
+                else { el.checked = false; alert('預算不足！'); }
+            } else { money += p; myInsurances.delete(id); }
+            document.getElementById('shop-money').innerText = money.toLocaleString();
+            updateUI();
+        }
+
+        function startGame() {
+            document.getElementById('overlay').style.display = 'none';
+            document.getElementById('roll-btn').disabled = false;
+            movePlayer(0);
+        }
+
+        function rollDice() {
+            const btn = document.getElementById('roll-btn');
+            btn.disabled = true;
+            const steps = Math.floor(Math.random() * 3) + 1;
+            addLog(`🎲 擲出了 <strong>${steps}</strong> 格！`);
+            
+            const oldPos = pos;
+            pos = (pos + steps) % mapCells.length;
+            
+            if (pos < oldPos) {
+                addLog(`<span style="color: #f39c12; font-weight: bold;">🎊繼續GOGO!!</span>`);
+            }
+
+            movePlayer(pos);
+            setTimeout(() => { 
+                handleLand(mapCells[pos]); 
+                if (money > 0) btn.disabled = false; 
+            }, 700);
+        }
+
+        function handleLand(cell) {
+            if (cell.type === 'risk') {
+                let finalLoss = cell.cost;
+                let logMsg = "";
+
+                if (myInsurances.has(cell.ins) && cell.ins !== 'health') {
+                    finalLoss = 0;
+                    logMsg = `🛡️ 有買【${catalog.find(i=>i.id===cell.ins).name}】，損失全免！`;
+                } else if (myInsurances.has('health') && ['accident', 'cancer', 'medical'].includes(cell.category)) {
+                    finalLoss = Math.max(0, finalLoss - 50000);
+                    logMsg = `🏥 健保發揮作用，固定減免 5 萬元。`;
+                }
+
+                money -= finalLoss;
+                addLog(`🚨 ${cell.msg} ${logMsg} (支付: $${finalLoss.toLocaleString()})`);
+            } else if (cell.type === 'lucky') {
+                money += Math.abs(cell.cost);
+                addLog(`✨ ${cell.msg}`);
+            } else {
+                addLog(`🍃 ${cell.msg}`);
+            }
+            updateUI();
+            if (money <= 0) { 
+                alert("資金耗盡！遊戲結束。"); 
+                document.getElementById('roll-btn').disabled = true; 
+            }
+        }
+
+        function resetGame() {
+            if (!confirm("確定要重新開始遊戲嗎？")) return;
+            money = 500000;
+            pos = 0;
+            myInsurances.clear();
+            document.getElementById('money-val').innerText = money.toLocaleString();
+            document.getElementById('shop-money').innerText = money.toLocaleString();
+            document.getElementById('ins-owned').innerText = "尚未購買";
+            document.querySelectorAll('#shop-list input').forEach(cb => cb.checked = false);
+            document.getElementById('event-log').innerHTML = '<div class="log-entry">遊戲已重置。</div>';
+            document.getElementById('overlay').style.display = 'flex';
+            movePlayer(0);
+        }
+
+        function movePlayer(index) {
+            const target = document.getElementById('cell-' + index);
+            const player = document.getElementById('player');
+            player.style.top = (target.offsetTop + 45) + 'px';
+            player.style.left = (target.offsetLeft + 45) + 'px';
+        }
+
+        function updateUI() {
+            document.getElementById('money-val').innerText = money.toLocaleString();
+            const insArr = Array.from(myInsurances);
+            document.getElementById('ins-owned').innerText = insArr.length > 0 ? 
+                insArr.map(id => catalog.find(i=>i.id===id).name).join('、') : "尚未購買";
+        }
+
+        function addLog(msg) {
+            const log = document.getElementById('event-log');
+            log.innerHTML = `<div class="log-entry">${msg}</div>` + log.innerHTML;
+        }
+    </script>
+</body>
+</html>4
